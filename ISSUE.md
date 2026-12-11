@@ -53,7 +53,9 @@ HTTP/1.1: finished() on already-closed response -> fired (ERR_STREAM_PREMATURE_C
 HTTP/2  : finished() on already-closed response -> never fired
 ```
 
-The Node.js behavior may be a bug of its own. Even so, Fastify could check whether the response is already closed (`res.stream?.closed` / `res.destroyed`) before piping, and destroy the payload in that case.
+**Possible fix in Fastify.** In `sendStream`, check whether the response is already closed (`res.destroyed`, or `res.stream?.closed` / `res.stream?.destroyed` for HTTP/2) before piping, and destroy the payload in that case. With that guard, the repro leaks 0 descriptors. `sendWebStream` uses the same `eos(res, ...)` pattern, and its `res.destroyed` checks are always `undefined` for `Http2ServerResponse`, so web streams are probably affected too (not tested).
+
+**Node.js side.** The underlying cause is in Node: `Http2ServerResponse` keeps its closed state private (`kState.closed`) and exposes no `closed` or `destroyed`, so `isClosed()` in `lib/internal/streams/utils.js` returns `null` and `finished()` waits for a `close` event that has already fired. HTTP/1.1 `ServerResponse` is covered via `_closed`. Exposing that state on the compat response, like nodejs/node#63003 did for `writableNeedDrain`, would fix this for every library relying on `finished(res)`. It would also fit the direction of nodejs/node#24347 (compat should match HTTP/1) and the current work in nodejs/node#67677. Since a Node fix wouldn't reach older release lines, a guard in `sendStream` is still needed. Happy to open a Node issue as well (`node-finished.mjs` is a dependency-free repro).
 
 **Related issues** (none of them identifies this cause):
 
