@@ -1,0 +1,15 @@
+{
+  "name": "fastify-static-http2-fd-leak",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "@fastify/static leaks file handles when an HTTP/2 request is cancelled before the file stream is sent",
+  "scripts": {
+    "repro": "node repro.mjs",
+    "node-finished": "node node-finished.mjs"
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.9"
+  }
+}
