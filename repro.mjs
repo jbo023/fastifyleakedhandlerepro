@@ -80,6 +80,11 @@ async function run(useHttp2) {
 console.log(`node ${process.version}, ${process.platform}`);
 await run(false);
 const leaked = await run(true);
-fs.rmSync(root, { recursive: true, force: true }); // on Windows this fails while handles are leaked
+try {
+  fs.rmSync(root, { recursive: true, force: true });
+} catch (err) {
+  // on Windows the leaked handles keep the files from being deleted
+  console.log(`could not delete ${root}: ${err.code}`);
+}
 process.exitCode = leaked ? 1 : 0;
 process.exit();
